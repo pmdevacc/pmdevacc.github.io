@@ -169,10 +169,13 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .btn.solid{border-color:transparent;background:linear-gradient(#665ce6,#4f46d3);color:#fff}
 .btn.solid:hover{background:#443bc4}
 
-.hero{padding:34px 0 20px}
+.head{position:sticky;top:var(--top,69px);z-index:1;margin-bottom:12px;padding-bottom:8px;background:radial-gradient(900px 420px at 22% -9px,var(--glow),transparent) no-repeat var(--bg)}
+.stuck .head{box-shadow:0 1px 0 var(--edge)}
+html{scroll-padding-top:calc(var(--top,69px) + var(--head,0px) + 12px)}
+.hero{padding:24px 0 14px}
 h1{font-size:36px;line-height:1.1;letter-spacing:-.035em;margin:0 0 7px}
 .hero p{margin:0;color:var(--soft)}
-.nav{display:flex;flex-wrap:wrap;gap:2px;margin:0 0 20px -4px}
+.nav{display:flex;flex-wrap:wrap;gap:2px;margin:0 0 0 -4px}
 .nav button{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px;border:1px solid transparent;border-radius:99px;background:none;color:var(--soft);white-space:nowrap}
 .nav button:hover{color:var(--text)}
 .nav button[aria-pressed=true]{background:var(--card);border-color:var(--accent);color:var(--text);font-weight:600}
@@ -214,7 +217,7 @@ h1{font-size:36px;line-height:1.1;letter-spacing:-.035em;margin:0 0 7px}
 .btn[aria-disabled=true]{color:var(--soft);box-shadow:none;background:none}
 .text{border:0;background:none;padding:6px 0;color:var(--soft);text-decoration:underline;font-size:14px}
 
-.inspector{position:sticky;top:92px;border-radius:18px;padding:22px;border:1px solid var(--panel-edge);background:radial-gradient(420px 260px at 100% 0,var(--panel-glow),transparent) no-repeat var(--card);box-shadow:var(--panel-shadow)}
+.inspector{position:sticky;top:calc(var(--top,69px) + var(--head,0px) + 12px);max-height:calc(100vh - var(--top,69px) - var(--head,0px) - 28px);overflow:auto;border-radius:18px;padding:22px;border:1px solid var(--panel-edge);background:radial-gradient(420px 260px at 100% 0,var(--panel-glow),transparent) no-repeat var(--card);box-shadow:var(--panel-shadow)}
 .inspector h2{font-size:21px;letter-spacing:-.02em;line-height:1.25;margin:0}
 .inspector .area{color:var(--soft);margin:3px 0 0;font-size:14px}
 .inspector .full{font:14px/1.55 var(--mono);color:var(--accent);overflow-wrap:anywhere;margin:18px 0;max-height:150px;overflow:auto}
@@ -270,9 +273,11 @@ footer{padding-bottom:36px}
   .env,#search{order:3;width:100%}
   #search,label input,label select{font-size:16px}
   .env button{flex:1;padding:0 2px;height:36px}
-  .hero{padding:20px 0 12px}
+  .head,.head>.wrap{display:contents}
+  .hero{padding:20px 14px 12px}
   h1{font-size:28px;margin-bottom:3px}
-  .nav{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px 10px;padding:2px 14px;scrollbar-width:none}
+  .nav{position:sticky;top:var(--top,69px);z-index:1;flex-wrap:nowrap;overflow-x:auto;margin:0 0 6px;padding:6px 14px;scrollbar-width:none}
+  .stuck .nav{background:var(--bg);box-shadow:0 1px 0 var(--edge)}
   .nav::-webkit-scrollbar{display:none}
   .nav button{height:40px;flex:none}
   .row{grid-template-columns:32px minmax(0,1fr) auto;padding:11px 10px 13px 14px;gap:5px 10px}
@@ -299,7 +304,7 @@ footer{padding-bottom:36px}
   <button class="icon" id="theme"></button>
 </div></header>
 
-<div class="wrap">
+<div class="head" id="head"><div class="wrap">
   <div class="hero">
     <div>
       <h1>Deeplinks</h1>
@@ -307,8 +312,11 @@ footer{padding-bottom:36px}
     </div>
     <button class="btn solid" id="help">Como adicionar um deeplink</button>
   </div>
-  <section class="panel" id="problems" role="alert" hidden><h2>Problemas no catálogo</h2><ul></ul></section>
   <nav class="nav" id="nav" aria-label="Filtrar por área"></nav>
+</div></div>
+
+<div class="wrap">
+  <section class="panel" id="problems" role="alert" hidden><h2>Problemas no catálogo</h2><ul></ul></section>
   <div class="layout">
     <main>
       <section class="panel" id="campaign" hidden>
@@ -395,7 +403,7 @@ for (const { group, links } of GROUPS) {
     const same = LINKS.find(l => l.path === path);
     if (same) { problems.push(`"${link.name}" (${group}) repete o path de "${same.name}" (${same.group}): ${path}`); continue; }
     if (/[{}]/.test(path.replace(/\{[^{}]*\}/g, ''))) problems.push(`"${link.name}" (${group}) tem uma chaveta a mais ou a menos: ${path}`);
-    for (const [key, value] of fieldsOf(path)) FIELDS[key] = { label: 'ID', presets: value ? [[value]] : [], coords: COORDS.test(value) };
+    for (const [key, value] of fieldsOf(path)) FIELDS[key] = { label: COORDS.test(value) ? 'lat,lng' : 'ID', presets: value ? [[value]] : [], coords: COORDS.test(value) };
     LINKS.push({ ...link, path, group, id: path }); // the path identifies the link in the favourites
   }
 }
@@ -411,6 +419,8 @@ function load() {
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode: works without memory */ } }
 let state = load();
+// A field left empty goes back to the value in the catalogue on the next visit.
+for (const key of Object.keys(state.values)) if (!state.values[key]) delete state.values[key];
 let filter = 'Todos';
 let rows = [];
 let selected = null; // link shown in the side panel
@@ -768,6 +778,20 @@ $('search').oninput = render;
 twoStep($('clear'), 'Confirmar: apaga favoritos e valores usados', () => {
   state = defaults(); save(); renderCampaign(); render();
 });
+
+// ---- Fixed area: its height depends on the width (the filters wrap), so it is measured
+function measure() {
+  const bar = document.querySelector('.top');
+  const style = document.documentElement.style;
+  style.setProperty('--top', `${bar.offsetHeight + (parseFloat(getComputedStyle(bar).top) || 0)}px`);
+  // On a phone only the filters are fixed.
+  style.setProperty('--head', `${$('head').offsetHeight || $('nav').offsetHeight}px`);
+}
+const sizes = new ResizeObserver(measure);
+for (const node of [document.querySelector('.top'), $('head'), $('nav')]) sizes.observe(node);
+const onScroll = () => document.body.classList.toggle('stuck', scrollY > 0);
+addEventListener('scroll', onScroll, { passive: true });
+onScroll();
 
 renderCampaign();
 render();
