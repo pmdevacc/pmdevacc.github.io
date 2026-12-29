@@ -1,276 +1,776 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-PT">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>deeplink</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Telpark Deeplinks</title>
+<script>
+var catalogueError = null;
+window.onerror = (message, file, line) => { catalogueError = catalogueError || { message, line }; };
+</script>
+<script>
+// #########################################################
+// ##   EDIT HERE: ADD OR CHANGE DEEPLINKS AND GROUPS     ##
+// #########################################################
+// Copy a line, change it, keep the comma at the end.
+//
+// NEW DEEPLINK  add a line to the "links" of its group:
+//                 { name: 'Parque Berna', path: 'bookings/846' },
+//               path: what comes after "telpark://", with the value already in it.
+//               Put the value between { } to be able to change it on the page: 'bookings/{846}'
+//               Use {} when there is no value yet: 'bookings/detail/{}'
+//               Optional: note: 'text'   warn: 'known problem'   only: 'Android' (or 'iOS')
+//
+// NEW GROUP     copy a whole block, from "{ group:" to "] },":
+//                 { group: 'Nome', icon: 'link', color: '#5c5e70', links: [
+//                   { name: 'Exemplo', path: 'exemplo' },
+//                 ] },
+//               icons: calendar ticket repeat clock bolt parking user megaphone flask star link
+
+// ↓↓↓ DEEPLINKS AND GROUPS START HERE ↓↓↓
+const GROUPS = [
+  { group: 'Reservas', icon: 'calendar', color: '#5b52dd', links: [
+    { name: 'Mapa de reservas', path: 'bookings' },
+    { name: 'Parque por managed ID', path: 'bookings/park/{LISBOA_BERNA_PARKING}' },
+    { name: 'Parque por ID', path: 'bookings/{846}', note: 'Formato antigo, ainda suportado.' },
+    { name: 'Mapa numa localização', path: 'bookings/map/{40.654226,-4.696836}' },
+    { name: 'Detalhe de uma reserva', path: 'bookings/detail/{}' },
+  ] },
+
+  { group: 'Multipass', icon: 'ticket', color: '#b03fa8', links: [
+    { name: 'Mapa Multipass', path: 'multipass' },
+    { name: 'Parque no mapa', path: 'multipass/park/{LISBOA_BERNA_PARKING}' },
+    { name: 'Lista de Multipass de um parque', path: 'multipass/park/catalog/{LISBOA_BERNA_PARKING}' },
+    { name: 'Mapa numa localização', path: 'multipass/map/{40.654226,-4.696836}' },
+    { name: 'Detalhe de uma compra', path: 'multipass/purchase/{}' },
+    { name: 'Carteira', path: 'multipass/wallet/{}' },
+  ] },
+
+  { group: 'Abonos', icon: 'repeat', color: '#1f74d1', links: [
+    { name: 'Os meus abonos', path: 'subscriptions' },
+    { name: 'Mapa numa localização', path: 'subscriptions/map/{40.654226,-4.696836}' },
+    { name: 'Detalhe de um abono', path: 'subscriptions/{}' },
+  ] },
+
+  { group: 'Parquímetro', icon: 'clock', color: '#c2571b', links: [
+    { name: 'Novo estacionamento', path: 'parkingmetersetup' },
+    { name: 'Numa localização', path: 'parkingmeter/map/{40.654226,-4.696836}' },
+    { name: 'Detalhe / extensão de uma sessão', path: 'parkingmeterextend/{}' },
+    { name: 'Detalhe de um passe', path: 'parkingpassdetail/{}' },
+  ] },
+
+  { group: 'Veículo elétrico', icon: 'bolt', color: '#16845a', links: [
+    { name: 'Mapa de carregadores', path: 'electric_vehicle' },
+    { name: 'Mapa numa localização', path: 'electric_vehicle/map/{40.654226,-4.696836}' },
+    { name: 'Procurar por código', path: 'electric_vehicle/code' },
+    { name: 'Tokens de carregamento', path: 'charging_tokens' },
+    { name: 'Detalhe de um token', path: 'charging_tokens/{}' },
+  ] },
+
+  { group: 'Parques', icon: 'parking', color: '#2b3fae', links: [
+    { name: 'Pesquisar parques e carregadores', path: 'parks' },
+    { name: 'Pesquisar numa localização', path: 'parks/map/{41.14961,-8.61099}' },
+    { name: 'Centrar num parque', path: 'parks/open/{846}', warn: 'Marcado como não funcional na página anterior. No código, só centra o mapa no parque.' },
+    { name: 'Entrada Express', path: 'entradaexpress' },
+    { name: 'Detalhe de uma Entrada Express', path: 'entradaexpress/{}' },
+    { name: 'Plazas livres', path: 'freeplaces' },
+    { name: 'Aeroportos', path: 'airports' },
+  ] },
+
+  { group: 'Conta e ajuda', icon: 'user', color: '#5c5e70', links: [
+    { name: 'Métodos de pagamento', path: 'payment' },
+    { name: 'Histórico', path: 'history' },
+    { name: 'Mais opções', path: 'moreoptions' },
+    { name: 'FAQs', path: 'faqs' },
+    { name: 'Abrir Intercom', path: 'support/open' },
+    { name: 'Login', path: 'login', note: 'No iOS só funciona a partir do onboarding, sem sessão iniciada.' },
+    { name: 'Conta', path: 'account', only: 'Android' },
+    { name: 'Veículos', path: 'vehicle', only: 'Android' },
+    { name: 'Denúncias', path: 'offenses', only: 'Android' },
+  ] },
+
+  { group: 'Campanhas', icon: 'megaphone', color: '#cf3561', links: [
+    { name: 'Telpark One', path: 'telpark_one' },
+    { name: 'Moeve', path: 'moeve' },
+    { name: 'Campanha por ID', path: 'promotion/{}' },
+    { name: 'Avaliação de produto', path: 'product_reviews/{}' },
+  ] },
+
+  { group: 'Testes', icon: 'flask', color: '#0f7d8c', links: [
+    { name: 'Vazio', path: '', note: 'Deve só abrir a app, sem crash.' },
+    { name: 'Rota inexistente', path: 'xpto', note: 'Deve só abrir a app, sem crash.' },
+    { name: 'Home', path: 'home', note: 'Não é uma rota das apps: abre a app onde estiver.' },
+  ] },
+
+  // → NEW GROUP: paste it here, just above the "];".
+];
+// ↑↑↑ DEEPLINKS AND GROUPS END HERE. Nothing below needs to change to add a link. ↑↑↑
+
+// ==================== RARELY CHANGED =====================
+const ENVIRONMENTS = [
+  { id: 'pre', label: 'PRE', base: 'telparkpre://' },
+  { id: 'prod', label: 'PROD', base: 'telpark://' },
+  { id: 'powlink', label: 'PowLink', base: 'https://go.telpark.com/' },
+];
+
+// Tracking parameters of the EMMA PowLinks; only used in the PowLink mode.
+const CAMPAIGN_FIELDS = ['ecid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
+const CAMPAIGN_FIXED = { rt: 'true', aw: '720' }; // added whenever there is an ecid
+const CAMPAIGNS = [
+  { name: 'Sem campanha', values: {} },
+  { name: 'Novos clientes (first_hook)', values: { ecid: '16300d509dd0dceb36f87c26c5263740', utm_source: 'bbdd_nuevosclientes', utm_medium: 'email', utm_campaign: 'first_hook' } },
+  { name: 'Multipass PT (multipass_ene26)', values: { ecid: '343c7b28d64ecd10416a1324766690e8', utm_source: 'bbdd_pt', utm_medium: 'email', utm_campaign: 'multipass_ene26', utm_content: 'powlink' } },
+  { name: 'Só ecid (sem UTM)', values: { ecid: 'a32b3d74578c11031a6288dca1a12d1c' } },
+];
+// ================ END OF THE EDITABLE PART ================
+</script>
+<script>
+// Runs before the first paint. Follows the system until the user picks the other theme.
+const THEME_KEY = 'telpark-deeplinks-theme';
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch { /* private mode */ }
+  document.documentElement.dataset.theme = saved || (systemDark.matches ? 'dark' : 'light');
+}
+applyTheme();
+</script>
 <style>
-:root{--border-radius:5px;--box-shadow:2px 2px 10px;--color:#118bee;--color-accent:#118bee15;--color-bg:#fff;--color-bg-secondary:#e9e9e9;--color-secondary:#920de9;--color-secondary-accent:#920de90b;--color-shadow:#f4f4f4;--color-text:#000;--color-text-secondary:#999;--font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;--hover-brightness:1.2;--justify-important:center;--justify-normal:left;--line-height:1.5;--width-card:285px;--width-card-medium:460px;--width-card-wide:800px;--width-content:1080px}article aside{background:var(--color-secondary-accent);border-left:4px solid var(--color-secondary);padding:.01rem .8rem}body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-family);line-height:var(--line-height);margin:0;overflow-x:hidden;padding:0}footer,header,main{margin:0 auto;max-width:var(--width-content);padding:3rem 1rem}hr{background-color:var(--color-bg-secondary);border:none;height:1px;margin:4rem 0;width:100%}section{display:flex;flex-wrap:wrap;justify-content:var(--justify-important)}article img,section img{max-width:100%}section pre{overflow:auto}section aside{border:1px solid var(--color-bg-secondary);border-radius:var(--border-radius);box-shadow:var(--box-shadow) var(--color-shadow);margin:1rem;padding:1.25rem;width:var(--width-card)}section aside:hover{box-shadow:var(--box-shadow) var(--color-bg-secondary)}[hidden]{display:none}article header,div header,main header{padding-top:0}header{text-align:var(--justify-important)}header a b,header a em,header a i,header a strong{margin-left:.5rem;margin-right:.5rem}header nav img{margin:1rem 0}section header{padding-top:0;width:100%}nav{align-items:center;display:flex;font-weight:700;justify-content:space-between;margin-bottom:7rem}nav ul{list-style:none;padding:0}nav ul li{display:inline-block;margin:0 .5rem;position:relative;text-align:left}nav ul li:hover ul{display:block}nav ul li ul{background:var(--color-bg);border:1px solid var(--color-bg-secondary);border-radius:var(--border-radius);box-shadow:var(--box-shadow) var(--color-shadow);display:none;height:auto;left:-2px;padding:.5rem 1rem;position:absolute;top:1.7rem;white-space:nowrap;width:auto;z-index:1}nav ul li ul::before{content:"";position:absolute;left:0;right:0;top:-.5rem;height:.5rem}nav ul li ul li,nav ul li ul li a{display:block}code,samp{background-color:var(--color-accent);border-radius:var(--border-radius);color:var(--color-text);display:inline-block;margin:0 .1rem;padding:0 .5rem}details{margin:1.3rem 0}details summary{font-weight:700;cursor:pointer}h1,h2,h3,h4,h5,h6{line-height:var(--line-height)}mark{padding:.1rem}ol li,ul li{padding:.2rem 0}p{margin:.75rem 0;padding:0}pre{margin:1rem 0;max-width:var(--width-card-wide);padding:1rem 0}pre code,pre samp{display:block;max-width:var(--width-card-wide);padding:.5rem 2rem;white-space:pre-wrap}small{color:var(--color-text-secondary)}sup{background-color:var(--color-secondary);border-radius:var(--border-radius);color:var(--color-bg);font-size:xx-small;font-weight:700;margin:.2rem;padding:.2rem .3rem;position:relative;top:-2px}a{color:var(--color);display:inline-block;font-weight:700;text-decoration:none}a:hover{filter:brightness(var(--hover-brightness));text-decoration:underline}a b,a em,a i,a strong,button{border-radius:var(--border-radius);display:inline-block;font-size:medium;font-weight:700;line-height:var(--line-height);margin:.5rem 0;padding:1rem 2rem}button{font-family:var(--font-family)}button:hover{cursor:pointer;filter:brightness(var(--hover-brightness))}a b,a strong,button{background-color:var(--color);border:2px solid var(--color);color:var(--color-bg)}a em,a i{border:2px solid var(--color);border-radius:var(--border-radius);color:var(--color);display:inline-block;padding:1rem 2rem}article aside a{color:var(--color-secondary)}figure{margin:0;padding:0}figure img{max-width:100%}figure figcaption{color:var(--color-text-secondary)}button:disabled,input:disabled{background:var(--color-bg-secondary);border-color:var(--color-bg-secondary);color:var(--color-text-secondary);cursor:not-allowed}button[disabled]:hover{filter:none}form{border:1px solid var(--color-bg-secondary);border-radius:var(--border-radius);box-shadow:var(--box-shadow) var(--color-shadow);display:block;max-width:var(--width-card-wide);min-width:var(--width-card);padding:1.5rem;text-align:var(--justify-normal)}form header{margin:1.5rem 0;padding:1.5rem 0}input,label,select,textarea{display:block;font-size:inherit;max-width:var(--width-card-wide)}input[type=checkbox],input[type=radio]{display:inline-block}input[type=checkbox]+label,input[type=radio]+label{display:inline-block;font-weight:400;position:relative;top:1px}input,select,textarea{border:1px solid var(--color-bg-secondary);border-radius:var(--border-radius);margin-bottom:1rem;padding:.4rem .8rem}input[readonly],textarea[readonly]{background-color:var(--color-bg-secondary)}label{font-weight:700;margin-bottom:.2rem}table{border:1px solid var(--color-bg-secondary);border-radius:var(--border-radius);border-spacing:0;display:inline-block;max-width:100%;overflow-x:auto;padding:0;white-space:nowrap}table td,table th,table tr{padding:.4rem .8rem;text-align:var(--justify-important)}table thead{background-color:var(--color);border-collapse:collapse;border-radius:var(--border-radius);color:var(--color-bg);margin:0;padding:0}table thead th:first-child{border-top-left-radius:var(--border-radius)}table thead th:last-child{border-top-right-radius:var(--border-radius)}table thead th:first-child,table tr td:first-child{text-align:var(--justify-normal)}table tr:nth-child(even){background-color:var(--color-accent)}blockquote{display:block;font-size:x-large;line-height:var(--line-height);margin:1rem auto;max-width:var(--width-card-medium);padding:1.5rem 1rem;text-align:var(--justify-important)}blockquote footer{color:var(--color-text-secondary);display:block;font-size:small;line-height:var(--line-height);padding:1.5rem 0}
+:root{color-scheme:light;--bg:#f8f8fb;--glow:#ebeafc;--card:#fff;--text:#17171f;--soft:#62636f;--line:#ececf1;--edge:#e1e1ea;--control:#8c8d9b;--accent:#4f46d3;--tint:#f0effd;--row:#f8f7ff;--seg:#efeff3;--bad:#c02637;--bad-bg:#fdeef0;--warn:#8a4b08;--ok:#14864b;--panel-edge:#cfcbf5;--panel-glow:#e6e3fd;--panel-shadow:0 12px 30px -16px rgba(79,70,211,.35);--shadow:0 1px 2px rgba(23,23,50,.05);--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101016;--glow:#1d1b38;--card:#18181f;--text:#f2f2f6;--soft:#a6a7b4;--line:#26262f;--edge:#2e2e39;--control:#747585;--accent:#a9a3ff;--tint:#26244a;--row:#1e1d2e;--seg:#22222b;--bad:#ff8c99;--bad-bg:#3a1d25;--warn:#f0b775;--ok:#5fe0a0;--panel-edge:#3a3768;--panel-glow:#2f2b66;--panel-shadow:none;--shadow:none}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 420px at 22% 60px,var(--glow),transparent) no-repeat var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{max-width:1320px;margin:0 auto;padding:0 28px}
+
+.top{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:14px;height:68px}
+.brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;letter-spacing:-.01em;margin-right:auto}
+.brand span{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:linear-gradient(#7268f0,#4f46d3);color:#fff}
+.brand svg{width:18px;height:18px}
+#search{width:270px;height:40px;padding:0 13px;border:1px solid var(--control);border-radius:10px;background:var(--card)}
+#search::placeholder{color:var(--soft);opacity:1}
+.env{display:flex;gap:2px;background:var(--seg);border-radius:11px;padding:3px}
+.env button{display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:none;border-radius:8px;padding:0 13px;height:34px;font-weight:600;color:var(--soft)}
+.env button[aria-pressed=true]{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(23,23,50,.16)}
+.dot{width:7px;height:7px;border-radius:50%;background:#8c8d9b;flex:none}
+.dot[data-env=pre]{background:#f0a020}
+.dot[data-env=prod]{background:#1fae64}
+.dot[data-env=powlink]{background:#7268f0}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 15px;border:1px solid var(--edge);border-radius:10px;background:var(--card);box-shadow:var(--shadow);font-weight:600;text-decoration:none;color:var(--text);white-space:nowrap}
+.btn:hover{border-color:var(--control)}
+.btn svg{width:17px;height:17px}
+.btn.solid{border-color:transparent;background:linear-gradient(#665ce6,#4f46d3);color:#fff}
+.btn.solid:hover{background:#443bc4}
+
+.hero{padding:34px 0 20px}
+h1{font-size:36px;line-height:1.1;letter-spacing:-.035em;margin:0 0 7px}
+.hero p{margin:0;color:var(--soft)}
+.nav{display:flex;flex-wrap:wrap;gap:2px;margin:0 0 20px -4px}
+.nav button{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px;border:1px solid transparent;border-radius:99px;background:none;color:var(--soft);white-space:nowrap}
+.nav button:hover{color:var(--text)}
+.nav button[aria-pressed=true]{background:var(--card);border-color:var(--accent);color:var(--text);font-weight:600}
+.count{font-size:13px;font-weight:400;color:var(--soft);font-variant-numeric:tabular-nums}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
+.list,.panel{background:var(--card);border:1px solid var(--edge);border-radius:16px;box-shadow:var(--shadow);margin-bottom:20px}
+.list{overflow:hidden}
+.list h2{font-size:15px;margin:0;padding:15px 20px 13px;border-bottom:1px solid var(--line)}
+.row{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:2px 14px;padding:12px 14px 12px 20px;align-items:center}
+.row+.row{border-top:1px solid var(--line)}
+.tile{grid-row:1/span 2;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;color:#fff;background:var(--hue,#6b6c7b)}
+.name{font-weight:600}
+.tag{display:inline-block;margin-left:8px;padding:0 7px;border-radius:6px;background:var(--seg);font-size:12px;color:var(--soft);white-space:nowrap}
+.url{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;row-gap:4px;font:13.5px/1.5 var(--mono);color:var(--soft);min-width:0}
+.token{display:inline-flex;max-width:100%;margin-left:3px;background:var(--tint);border:1px solid var(--accent);border-radius:7px;overflow:hidden}
+.token:focus-within{box-shadow:0 0 0 1px var(--accent)}
+.token input{border:0;background:none;outline:0;font:inherit;color:var(--accent);height:28px;padding:0 9px;min-width:0;max-width:100%}
+.token input::placeholder{color:var(--soft);opacity:1}
+.token select{appearance:none;border:0;border-left:1px solid var(--accent);width:28px;flex:none;color:transparent;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%237f78e8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/13px no-repeat;border-radius:0;outline-offset:-3px}
+.token option{color:var(--text);background:var(--card)}
+.token.empty{background:none;border-style:dashed;border-color:var(--control)}
+.token.empty select{border-left:1px dashed var(--control)}
+.token.bad{background:var(--bad-bg);border-color:var(--bad)}
+.token.bad input{color:var(--bad)}
+.token.bad select{border-color:var(--bad)}
+.more{margin-left:8px;font-family:system-ui,sans-serif;font-size:13px}
+.note,.err{grid-column:2/-1;margin:2px 0 0;font-size:14px;color:var(--soft)}
+.note.warn{color:var(--warn)}
+.err{color:var(--bad)}
+.actions{grid-column:3;grid-row:1/span 2;display:flex;align-items:center}
+.icon{display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:9px;background:none;color:var(--soft);padding:0;flex:none}
+.icon:hover{background:var(--seg);color:var(--text)}
+.icon[aria-pressed=true]{color:var(--accent)}
+.icon[aria-pressed=true] svg{fill:currentColor}
+.icon.done{color:var(--ok)}
+.icon.failed{color:var(--bad)}
+.actions .btn{height:36px;margin-left:6px;color:var(--accent)}
+.btn[aria-disabled=true]{color:var(--soft);box-shadow:none;background:none}
+.text{border:0;background:none;padding:6px 0;color:var(--soft);text-decoration:underline;font-size:14px}
+
+.inspector{position:sticky;top:92px;border-radius:18px;padding:22px;border:1px solid var(--panel-edge);background:radial-gradient(420px 260px at 100% 0,var(--panel-glow),transparent) no-repeat var(--card);box-shadow:var(--panel-shadow)}
+.inspector h2{font-size:21px;letter-spacing:-.02em;line-height:1.25;margin:0}
+.inspector .area{color:var(--soft);margin:3px 0 0;font-size:14px}
+.inspector .full{font:14px/1.55 var(--mono);color:var(--accent);overflow-wrap:anywhere;margin:18px 0;max-height:150px;overflow:auto}
+.inspector .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.inspector .btn[aria-disabled=true]{border-color:var(--edge);background:none;color:var(--soft)}
+.inspector h3{font-size:13px;font-weight:500;color:var(--soft);margin:22px 0 4px}
+.inspector ul{list-style:none;margin:0;padding:0}
+.inspector li{display:grid;grid-template-columns:78px minmax(0,1fr) 36px;align-items:center;gap:8px;padding:4px 0;font-size:14px}
+.inspector li+li{border-top:1px solid var(--line)}
+.inspector li b{display:flex;align-items:center;gap:8px;font-weight:600}
+.inspector li span.u{font:12.5px var(--mono);color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inspector .icon{width:36px;height:36px}
+.inspector .icon:disabled{opacity:.4;cursor:default;background:none}
+
+.panel{padding:16px 20px}
+.panel h2{font-size:15px;margin:0 0 2px}
+.panel p{margin:0 0 12px;color:var(--soft);font-size:14px}
+.pick{max-width:340px}
+summary{width:fit-content;margin-top:12px;padding:4px 0;cursor:pointer;font-size:14px;color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:8px}
+label{display:block;font-size:13px;color:var(--soft)}
+label input,label select{display:block;width:100%;height:42px;margin-top:4px;padding:0 11px;border:1px solid var(--control);border-radius:10px;background:var(--card);font-size:15px;color:var(--text)}
+#query{margin:12px 0 0;font:13px/1.5 var(--mono);overflow-wrap:anywhere}
+.hero{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+#guide{width:min(680px,calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto;padding:24px;border:1px solid var(--edge);border-radius:18px;background:var(--card);color:var(--text)}
+#guide::backdrop{background:rgba(10,10,20,.5)}
+#guide h2{font-size:21px;margin:0 0 6px}
+#guide h3{font-size:15px;margin:20px 0 4px}
+#guide p,#guide ol,#guide ul{margin:0;color:var(--soft);font-size:14px}
+#guide ol,#guide ul{padding-left:20px}
+#guide li{margin:4px 0}
+#guide code{font:13px var(--mono);color:var(--text)}
+#guide .sample{display:flex;align-items:flex-start;gap:8px;margin:8px 0;padding:10px 12px;border-radius:10px;background:var(--seg)}
+#guide pre{flex:1;min-width:0;margin:0;overflow-x:auto;font:13px/1.6 var(--mono)}
+#guide .sample .btn{height:34px;padding:0 11px;flex:none}
+#guide .icons{display:flex;flex-wrap:wrap;gap:6px 14px;padding:0;list-style:none}
+#guide .icons li{display:flex;align-items:center;gap:6px;margin:0}
+#guide .foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:22px}
+#problems{border-color:var(--bad);color:var(--bad)}
+#problems ul{margin:6px 0 0;padding-left:20px;font-size:14px}
+.none{color:var(--soft);padding:48px 16px;text-align:center}
+footer{padding-bottom:36px}
+
+@media (max-width:1040px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .inspector{display:none}
+}
+@media (max-width:760px){
+  .wrap{padding:0 14px}
+  .top{top:-46px}
+  .bar{flex-wrap:wrap;height:auto;gap:8px;padding-top:9px;padding-bottom:10px}
+  #theme{height:36px}
+  .env,#search{order:3;width:100%}
+  #search,label input,label select{font-size:16px}
+  .env button{flex:1;padding:0 2px;height:36px}
+  .hero{padding:20px 0 12px}
+  h1{font-size:28px;margin-bottom:3px}
+  .nav{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px 10px;padding:2px 14px;scrollbar-width:none}
+  .nav::-webkit-scrollbar{display:none}
+  .nav button{height:40px;flex:none}
+  .row{grid-template-columns:32px minmax(0,1fr) auto;padding:11px 10px 13px 14px;gap:5px 10px}
+  .tile{width:32px;height:32px;border-radius:9px;grid-row:1}
+  .tile svg{width:17px;height:17px}
+  .actions{grid-row:1}
+  .actions .btn{margin-left:2px;padding:0 12px;height:38px}
+  .url,.note,.err{grid-column:1/-1}
+  .token{margin-left:0}
+  .token input{font-size:16px;height:38px}
+  .token select{width:38px;font-size:16px}
+}
+@media (min-width:1041px){
+  .row{cursor:pointer}
+  .row.selected{background:var(--row);box-shadow:inset 3px 0 0 var(--accent)}
+}
 </style>
 </head>
 <body>
-<main>
+<header class="top"><div class="wrap bar">
+  <div class="brand"><span data-icon="link"></span>Telpark</div>
+  <input id="search" type="search" placeholder="Procurar" aria-label="Procurar deeplinks por nome ou caminho" autocomplete="off">
+  <div class="env" id="env" role="group" aria-label="Ambiente"></div>
+  <button class="icon" id="theme"></button>
+</div></header>
 
-<h2>Telpark Emma PowLinks (PROD)</h2>
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>Deeplinks</h1>
+      <p id="summary"></p>
+    </div>
+    <button class="btn solid" id="help">Como adicionar um deeplink</button>
+  </div>
+  <section class="panel" id="problems" role="alert" hidden><h2>Problemas no catálogo</h2><ul></ul></section>
+  <nav class="nav" id="nav" aria-label="Filtrar por área"></nav>
+  <div class="layout">
+    <main>
+      <section class="panel" id="campaign" hidden>
+        <h2>Campanha</h2>
+        <p>Acrescentada a todos os PowLinks, que só abrem a app de PROD.</p>
+        <label class="pick">Predefinição<select id="campaignPick"></select></label>
+        <details><summary>Editar parâmetros</summary>
+          <div class="grid" id="campaignFields"></div>
+          <p id="query"></p>
+        </details>
+      </section>
+      <div id="content"></div>
+    </main>
+    <aside class="inspector" id="inspector" aria-label="Link selecionado"></aside>
+  </div>
+  <footer><button class="text" id="clear">Limpar dados deste browser</button></footer>
+</div>
 
-<p>
-	<a href="https://go.telpark.com/?ecid=16300d509dd0dceb36f87c26c5263740&rt=true&aw=720&utm_source=bbdd_nuevosclientes&utm_medium=email&utm_campaign=first_hook">Vazio (Crash Test)</a>
-</p>
-<p>
-	<a href="https://go.telpark.com/home?ecid=16300d509dd0dceb36f87c26c5263740&rt=true&aw=720&utm_source=bbdd_nuevosclientes&utm_medium=email&utm_campaign=first_hook">Home</a>
-</p>
-<p>
-	<a href="https://go.telpark.com/multipass?ecid=343c7b28d64ecd10416a1324766690e8&rt=true&aw=720&utm_source=bbdd_pt&utm_medium=email&utm_campaign=multipass_ene26&utm_content=powlink">Multipass Email</a>
-</p>
-<p>
-	<a href="https://go.telpark.com/multipass?ecid=a32b3d74578c11031a6288dca1a12d1c&rt=true&aw=720">Multipass</a>
-</p>
-<p>
-	<a href="https://go.telpark.com/subscriptions">Subscription</a>
-</p>
-<p>
-	<a href="https://go.telpark.com/electric_vehicle">Electric Vehicle</a>
-</p>
-<p>
-	<a href="https://go.telpark.com/bookings/park/LISBOA_BERNA_PARKING?ecid=a32b3d74578c11031a6288dca1a12d1c&rt=true&aw=720">Prebook</a>
-</p>
-<p>
-	<a href="https://go.telpark.com/bookings/map/40.654226%2C-4.696836?ecid=a32b3d74578c11031a6288dca1a12d1c&rt=true&aw=720">Prebooks Coordinate</a>
-</p>
-<p>
-	<a href="https://go.telpark.com/moeve">Moeve</a>
-</p>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <h2 id="guideTitle">Como adicionar um deeplink ou grupo</h2>
+  <ol>
+    <li>Abre o <code>index.html</code> no GitHub, com uma conta que possa editar o repositório.</li>
+    <li>No topo do ficheiro, procura a zona <code>EDIT HERE</code>.</li>
+    <li>Acrescenta o deeplink ou o grupo, como nos exemplos abaixo.</li>
+    <li>Faz commit. A página atualiza em cerca de um minuto.</li>
+  </ol>
+  <h3>Novo deeplink</h3>
+  <p>Cola uma linha dentro dos <code>links</code> do grupo. O <code>path</code> é o que vem depois de <code>telpark://</code>.</p>
+  <div class="sample"><pre>    { name: 'Parque Berna', path: 'bookings/846' },</pre><button class="btn">Copiar</button></div>
+  <ul>
+    <li><code>bookings/846</code>: valor fixo.</li>
+    <li><code>bookings/{846}</code>: vem com 846, mas pode ser mudado na página.</li>
+    <li><code>bookings/detail/{}</code>: campo vazio, para preencher na página.</li>
+    <li>Opcional: <code>note: 'texto'</code>, <code>warn: 'problema conhecido'</code>, <code>only: 'Android'</code> ou <code>only: 'iOS'</code>.</li>
+  </ul>
+  <h3>Novo grupo</h3>
+  <p>Cola o bloco no fim da lista, onde diz <code>NEW GROUP</code>.</p>
+  <div class="sample"><pre>  { group: 'Nome do grupo', icon: 'link', color: '#5c5e70', links: [
+    { name: 'Nome do deeplink', path: 'caminho' },
+  ] },</pre><button class="btn">Copiar</button></div>
+  <p>Ícones disponíveis:</p>
+  <ul class="icons" id="guideIcons"></ul>
+  <h3>Antes do commit</h3>
+  <p>Confirma a vírgula no fim de cada linha. Se algo ficar mal, a página mostra o erro no topo.</p>
+  <div class="foot"><button class="btn" id="guideClose">Fechar</button><a class="btn solid" target="_blank" rel="noopener" href="https://github.com/pmdevacc/pmdevacc.github.io/edit/master/index.html">Abrir no GitHub</a></div>
+</dialog>
 
-<h2>Telpark DeepLinks</h2>
-	
-<h3>Vazio</h3>
-<p>
-	<a href="telparkpre://"><i>PRE</i></a>
-	<a href="telpark://"><i>PROD</i></a>
-</p>
-<h3>Inexistente (para testes)</h3>
-<p>
-	<a href="telparkpre://xpto"><i>PRE</i></a>
-	<a href="telpark://xpto"><i>PROD</i></a>
-</p>
-<h3>Telpark One</h3>
-<p>
-	<a href="telparkpre://telpark_one"><i>PRE</i></a>
-	<a href="telpark://telpark_one"><i>PROD</i></a>
-</p>
-<h3>Telpark Campaigns - Moeve</h3>
-<p>
-	<a href="telparkpre://moeve"><i>PRE</i></a>
-	<a href="telpark://moeve"><i>PROD</i></a>
-</p>
-<h3>Campanha por ID (substituir ID)</h3>
-<p>
-	<a href="telparkpre://promotion/ID"><i>PRE</i></a>
-	<a href="telpark://promotion/ID"><i>PROD</i></a>
-</p>
-<h3>Payment Method</h3>
-<p>
-	<a href="telparkpre://payment"><i>PRE</i></a>
-	<a href="telpark://payment"><i>PROD</i></a>
-</p>
-<h3>Entrada Express</h3>
-<p>
-	<a href="telparkpre://entradaexpress"><i>PRE</i></a>
-	<a href="telpark://entradaexpress"><i>PROD</i></a>
-</p>
-<h3>Entrada Express - Detalhe (substituir ID)</h3>
-<p>
-	<a href="telparkpre://entradaexpress/ID"><i>PRE</i></a>
-	<a href="telpark://entradaexpress/ID"><i>PROD</i></a>
-</p>
-<h3>Parking Meter</h3>
-<p>
-	<a href="telparkpre://parkingmetersetup"><i>PRE</i></a>
-	<a href="telpark://parkingmetersetup"><i>PROD</i></a>		
-</p>
-<h3>Parking Meter - LatLng</h3>
-<p>
-	<a href="telparkpre://parkingmeter/map/40.654226,-4.696836"><i>PRE</i></a>
-	<a href="telpark://parkingmeter/map/40.654226,-4.696836"><i>PROD</i></a>		
-</p>
-<h3>Parking Meter - Detalhe / extensão de sessão (substituir ID)</h3>
-<p>
-	<a href="telparkpre://parkingmeterextend/ID"><i>PRE</i></a>
-	<a href="telpark://parkingmeterextend/ID"><i>PROD</i></a>
-</p>
-<h3>Parking Meter - Detalhe de passe (substituir ID)</h3>
-<p>
-	<a href="telparkpre://parkingpassdetail/ID"><i>PRE</i></a>
-	<a href="telpark://parkingpassdetail/ID"><i>PROD</i></a>
-</p>
-<h3>Prebooks</h3>
-<p>
-	<a href="telparkpre://bookings"><i>PRE</i></a>
-	<a href="telpark://bookings"><i>PROD</i></a>		
-</p>
-<h3>Prebooks - Park Berna</h3>
-<p>
-	<a href="telparkpre://bookings/846"><i>PRE</i></a>
-	<a href="telpark://bookings/846"><i>PROD</i></a>
-</p>
-<h3>Prebooks ManagedID - Parque Berna</h3>
-<p>
-	<a href="telparkpre://bookings/park/LISBOA_BERNA_PARKING"><i>PRE</i></a>
-	<a href="telpark://bookings/park/LISBOA_BERNA_PARKING"><i>PROD</i></a>
-</p>
-<h3>Prebooks - LatLng</h3>
-<p>
-	<a href="telparkpre://bookings/map/40.654226,-4.696836"><i>PRE</i></a>
-	<a href="telpark://bookings/map/40.654226,-4.696836"><i>PROD</i></a>
-</p>
-<h3>Prebooks - Detalhe de reserva (substituir ID)</h3>
-<p>
-	<a href="telparkpre://bookings/detail/ID"><i>PRE</i></a>
-	<a href="telpark://bookings/detail/ID"><i>PROD</i></a>
-</p>
-<h3>Faqs</h3>
-<p>
-	<a href="telparkpre://faqs"><i>PRE</i></a>
-	<a href="telpark://faqs"><i>PROD</i></a>
-</p>
-<h3>More Options</h3>
-<p>
-	<a href="telparkpre://moreoptions"><i>PRE</i></a>
-	<a href="telpark://moreoptions"><i>PROD</i></a>
-</p>
-<h3>Veículo Elétrico</h3>
-<p>
-	<a href="telparkpre://electric_vehicle"><i>PRE</i></a>
-	<a href="telpark://electric_vehicle"><i>PROD</i></a>
-</p>
-<h3>Veículo Elétrico - LatLng</h3>
-<p>
-	<a href="telparkpre://electric_vehicle/map/40.654226,-4.696836"><i>PRE</i></a>
-	<a href="telpark://electric_vehicle/map/40.654226,-4.696836"><i>PROD</i></a>
-</p>
-<h3>Veículo Elétrico - Código</h3>
-<p>
-	<a href="telparkpre://electric_vehicle/code"><i>PRE</i></a>
-	<a href="telpark://electric_vehicle/code"><i>PROD</i></a>
-</p>
-<h3>Veículo Elétrico - Tokens de carregamento</h3>
-<p>
-	<a href="telparkpre://charging_tokens"><i>PRE</i></a>
-	<a href="telpark://charging_tokens"><i>PROD</i></a>
-</p>
-<h3>Veículo Elétrico - Detalhe de token (substituir ID)</h3>
-<p>
-	<a href="telparkpre://charging_tokens/ID"><i>PRE</i></a>
-	<a href="telpark://charging_tokens/ID"><i>PROD</i></a>
-</p>
-<h3>Multipass v2</h3>
-<p>
-	<a href="telparkpre://multipass"><i>PRE</i></a>
-	<a href="telpark://multipass"><i>PROD</i></a>
-</p>
-<h3>Multipass v2 - Parque Berna</h3>
-<p>
-	<a href="telparkpre://multipass/park/LISBOA_BERNA_PARKING"><i>PRE</i></a>
-	<a href="telpark://multipass/park/LISBOA_BERNA_PARKING"><i>PROD</i></a>
-</p>
-<h3>Multipass v2 - Lista do Parque Berna</h3>
-<p>
-	<a href="telparkpre://multipass/park/catalog/LISBOA_BERNA_PARKING"><i>PRE</i></a>
-	<a href="telpark://multipass/park/catalog/LISBOA_BERNA_PARKING"><i>PROD</i></a>
-</p>
-<h3>Multipass v2 - LatLng</h3>
-<p>
-	<a href="telparkpre://multipass/map/40.654226,-4.696836"><i>PRE</i></a>
-	<a href="telpark://multipass/map/40.654226,-4.696836"><i>PROD</i></a>
-</p>
-<h3>Multipass v2 - Detalhe de compra (substituir ID)</h3>
-<p>
-	<a href="telparkpre://multipass/purchase/ID"><i>PRE</i></a>
-	<a href="telpark://multipass/purchase/ID"><i>PROD</i></a>
-</p>
-<h3>Multipass v2 - Carteira (substituir ID)</h3>
-<p>
-	<a href="telparkpre://multipass/wallet/ID"><i>PRE</i></a>
-	<a href="telpark://multipass/wallet/ID"><i>PROD</i></a>
-</p>
-<h3>Abonos</h3>
-<p>
-	<a href="telparkpre://subscriptions"><i>PRE</i></a>
-	<a href="telpark://subscriptions"><i>PROD</i></a>
-</p>
-<h3>Abonos - LatLng</h3>
-<p>
-	<a href="telparkpre://subscriptions/map/40.654226,-4.696836"><i>PRE</i></a>
-	<a href="telpark://subscriptions/map/40.654226,-4.696836"><i>PROD</i></a>
-</p>
-<h3>Abonos - Detalhe (substituir ID)</h3>
-<p>
-	<a href="telparkpre://subscriptions/ID"><i>PRE</i></a>
-	<a href="telpark://subscriptions/ID"><i>PROD</i></a>
-</p>
-<h3>Pesquisar parques e carregadores</h3>
-<p>
-	<a href="telparkpre://parks"><i>PRE</i></a>
-	<a href="telpark://parks"><i>PROD</i></a>
-</p>
-<h3>Pesquisar parques e carregadores - Latitude/Longitude (centro Porto)</h3>
-<p>
-	<a href="telparkpre://parks/map/41.14961,-8.61099"><i>PRE</i></a>
-	<a href="telpark://parks/map/41.14961,-8.61099"><i>PROD</i></a>
-</p>
-<h3>Pesquisar parques e carregadores - Berna (Não funcional) </h3>
-<p>
-	<a href="telparkpre://parks/open/846"><i>PRE</i></a>
-	<a href="telpark://parks/open/846"><i>PROD</i></a>
-</p>
-<h3>Histórico</h3>
-<p>
-	<a href="telparkpre://history"><i>PRE</i></a>
-	<a href="telpark://history"><i>PROD</i></a>
-</p>
-<h3>Plazas Livres</h3>
-<p>
-	<a href="telparkpre://freeplaces"><i>PRE</i></a>
-	<a href="telpark://freeplaces"><i>PROD</i></a>
-</p>
-<h3>Aeroportos</h3>
-<p>
-	<a href="telparkpre://airports"><i>PRE</i></a>
-	<a href="telpark://airports"><i>PROD</i></a>
-</p>
-<h3>Abrir Intercom</h3>
-<p>
-	<a href="telparkpre://support/open"><i>PRE</i></a>
-	<a href="telpark://support/open"><i>PROD</i></a>
-</p>
-<h3>Avaliação de produto (substituir ID)</h3>
-<p>
-	<a href="telparkpre://product_reviews/ID"><i>PRE</i></a>
-	<a href="telpark://product_reviews/ID"><i>PROD</i></a>
-</p>
-<h3>Login (no iOS só sem sessão iniciada)</h3>
-<p>
-	<a href="telparkpre://login"><i>PRE</i></a>
-	<a href="telpark://login"><i>PROD</i></a>
-</p>
-<h3>Conta (só Android)</h3>
-<p>
-	<a href="telparkpre://account"><i>PRE</i></a>
-	<a href="telpark://account"><i>PROD</i></a>
-</p>
-<h3>Veículos (só Android)</h3>
-<p>
-	<a href="telparkpre://vehicle"><i>PRE</i></a>
-	<a href="telpark://vehicle"><i>PROD</i></a>
-</p>
-<h3>Denúncias (só Android)</h3>
-<p>
-	<a href="telparkpre://offenses"><i>PRE</i></a>
-	<a href="telpark://offenses"><i>PROD</i></a>
-</p>
+<div id="status" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
 
-<hr />
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
 
-</main>
+// ---- Instructions. Set up before the catalogue is read, so they also work when it has a mistake.
+$('help').onclick = () => $('guide').showModal();
+$('guideClose').onclick = () => $('guide').close();
+for (const sample of document.querySelectorAll('#guide .sample')) {
+  const button = sample.querySelector('button');
+  button.onclick = () => copy(sample.querySelector('pre').textContent + '\n', button);
+}
+
+// ---- Reading the catalogue. Mistakes made while editing it are shown on the page.
+function showProblems(list) {
+  $('problems').hidden = !list.length;
+  $('problems').querySelector('ul').replaceChildren(...list.map(text => Object.assign(document.createElement('li'), { textContent: text })));
+}
+if (catalogueError) {
+  showProblems([`Erro perto da linha ${catalogueError.line} do index.html (${catalogueError.message}). Confirma as vírgulas, plicas e chavetas dessa linha e da anterior.`]);
+  throw new Error('The catalogue could not be read');
+}
+const COORDS = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/;
+const splitPath = path => path.split(/(\{[^{}]*\})/).filter(Boolean);
+const isField = part => /^\{[^{}]*\}$/.test(part);
+// Each field has its own key, so changing a value in one link leaves the others alone.
+const fieldsOf = path => splitPath(path).filter(isField).map((part, i) => [`${path}#${i}`, part.slice(1, -1).trim()]);
+const LINKS = [];
+const FIELDS = {}; // one per { } in a path: its key → { label, presets, coords }
+const problems = [];
+for (const { group, links } of GROUPS) {
+  if (!group) { problems.push('Há um grupo sem nome (group).'); continue; }
+  for (const link of links || []) {
+    if (!link.name || typeof link.path !== 'string') { problems.push(`${group}: há um link sem name ou sem path (${link.name || link.path || 'vazio'}).`); continue; }
+    const path = link.path.trim().replace(/^telpark(pre)?:\/\//, '').replace(/^\/+/, '');
+    const same = LINKS.find(l => l.path === path);
+    if (same) { problems.push(`"${link.name}" (${group}) repete o path de "${same.name}" (${same.group}): ${path}`); continue; }
+    if (/[{}]/.test(path.replace(/\{[^{}]*\}/g, ''))) problems.push(`"${link.name}" (${group}) tem uma chaveta a mais ou a menos: ${path}`);
+    for (const [key, value] of fieldsOf(path)) FIELDS[key] = { label: 'ID', presets: value ? [[value]] : [], coords: COORDS.test(value) };
+    LINKS.push({ ...link, path, group, id: path }); // the path identifies the link in the favourites
+  }
+}
+showProblems(problems);
+
+const KEY = 'telpark-deeplinks';
+const MAX_RECENT = 8;
+
+// ---- State (kept in this browser only)
+const defaults = () => ({ env: 'pre', values: {}, recent: {}, favourites: [], campaign: {} });
+function load() {
+  try { return Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY))); } catch { return defaults(); }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode: works without memory */ } }
+let state = load();
+let filter = 'Todos';
+let rows = [];
+let selected = null; // link shown in the side panel
+
+// ---- Building links
+const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
+const environment = () => ENVIRONMENTS.find(e => e.id === state.env) || ENVIRONMENTS[0];
+const paramInfo = key => FIELDS[key];
+const paramsOf = path => fieldsOf(path).map(([key]) => key);
+const valueOf = key => own(state.values, key) ?? paramInfo(key).presets[0]?.[0] ?? '';
+
+function problem(key) {
+  const value = valueOf(key);
+  if (!value) return 'missing';
+  if (paramInfo(key).coords) {
+    const m = value.match(COORDS);
+    if (!m || Math.abs(m[1]) > 90 || Math.abs(m[2]) > 180) return 'Usa o formato lat,lng com ponto decimal, por exemplo 41.14961,-8.61099';
+  }
+  return null;
+}
+
+function buildUrl(link, env = environment()) {
+  const isPowlink = env.id === 'powlink';
+  const keys = paramsOf(link.path);
+  const path = splitPath(link.path).map(part => {
+    if (!isField(part)) return part;
+    const key = keys.shift();
+    const value = valueOf(key);
+    if (!value) return `{${paramInfo(key).label}}`;
+    const encoded = encodeURIComponent(value);
+    return isPowlink ? encoded : encoded.replace(/%2C/g, ',');
+  }).join('');
+  return env.base + path + (isPowlink ? campaignQuery() : '');
+}
+
+function campaignQuery() {
+  const query = new URLSearchParams();
+  for (const field of CAMPAIGN_FIELDS) if (state.campaign[field]) query.set(field, state.campaign[field]);
+  if (query.has('ecid')) for (const [k, v] of Object.entries(CAMPAIGN_FIXED)) query.set(k, v);
+  return query.size ? '?' + query : '';
+}
+
+// ---- DOM helpers
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k.includes('-') ? node.setAttribute(k, v) : node[k] = v;
+  node.append(...children.filter(Boolean));
+  return node;
+}
+
+function twoStep(button, confirmLabel, action) {
+  const label = button.textContent;
+  let timer;
+  button.onclick = () => {
+    clearTimeout(timer);
+    if (button.dataset.armed) { delete button.dataset.armed; button.textContent = label; action(); return; }
+    button.dataset.armed = '1';
+    button.textContent = confirmLabel;
+    timer = setTimeout(() => { delete button.dataset.armed; button.textContent = label; }, 4000);
+  };
+}
+
+const ICONS = {
+  star: 'M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z',
+  copy: 'M9 9h10v11H9zM5 15V4h10',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  cross: 'M6 6l12 12M18 6L6 18',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7L12 6.300M14 10a4 4 0 0 0-5.7 0l-3.1 3.100a4 4 0 0 0 5.7 5.700L12 17.7',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4',
+  moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  ticket: 'M3 7h18v3.500a1.5 1.5 0 0 0 0 3V17H3v-3.500a1.5 1.5 0 0 0 0-3zM14 7v10',
+  repeat: 'M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.500V12l3 2',
+  bolt: 'M13 3L5 13.500h6L10 21l8-10.500h-6z',
+  parking: 'M5 3h14v18H5zM10 17V7h3a3 3 0 0 1 0 6h-3',
+  user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1-3.5 4-5 8-5s7 1.5 8 5',
+  megaphone: 'M4 10v4h3l9 4V6l-9 4zM19 10v4M8 14l1 5h2',
+  flask: 'M9 3h6M10 3v6l-5 10h14l-5-10V3M8 15h8',
+};
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'i');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+
+async function copy(text, button) {
+  let ok = true;
+  try { await navigator.clipboard.writeText(text); } catch {
+    const area = el('textarea', { value: text });
+    document.body.append(area); area.select(); ok = document.execCommand('copy'); area.remove();
+  }
+  $('status').textContent = ok ? 'Copiado' : 'Não foi possível copiar';
+  clearTimeout(button.timer);
+  const isIcon = button.classList.contains('icon');
+  button.classList.toggle('done', isIcon && ok);
+  button.classList.toggle('failed', isIcon && !ok);
+  button.replaceChildren(isIcon ? icon(ok ? 'check' : 'cross') : ok ? 'Copiado' : 'Falhou');
+  button.timer = setTimeout(() => {
+    button.classList.remove('done', 'failed');
+    button.replaceChildren(isIcon ? icon('copy') : 'Copiar');
+  }, 1500);
+}
+
+function remember(link) {
+  for (const key of paramsOf(link.path)) {
+    const value = valueOf(key);
+    if (paramInfo(key).presets.some(([v]) => v === value)) continue;
+    state.recent[key] = [value, ...(own(state.recent, key) || []).filter(v => v !== value)].slice(0, MAX_RECENT);
+  }
+  save();
+  refresh();
+}
+
+// ---- One link: the URL itself is the form, each {param} is an editable token inside it
+function token(key) {
+  const info = paramInfo(key);
+  const input = el('input', { placeholder: info.label, title: info.label, autocomplete: 'off', spellcheck: false, autocapitalize: 'off', 'aria-label': info.label });
+  const picker = el('select', { 'aria-label': `Valores guardados: ${info.label}`, title: 'Valores guardados' });
+  const node = el('span', { className: 'token' }, input, picker);
+  const set = value => { state.values[key] = value; save(); refresh(); };
+  input.oninput = () => set(input.value.replace(/\s+/g, ''));
+  picker.onchange = () => {
+    const value = picker.value;
+    // Write the field here: update() skips a focused input, and Safari keeps the focus on it.
+    input.value = value;
+    set(value);
+    if (!value) input.focus(); // "Escrever outro"
+  };
+  let pickerState = '';
+  const update = () => {
+    const value = valueOf(key);
+    if (document.activeElement !== input) input.value = value;
+    // Monospace font: the width in ch follows the text (18px of padding, 1px to spare).
+    input.style.width = `calc(${(input.value || info.label).length}ch + 19px)`;
+    const recent = own(state.recent, key) || [];
+    const signature = JSON.stringify(recent);
+    if (signature !== pickerState) {
+      pickerState = signature;
+      const options = [...info.presets.map(([v]) => [v, v]), ...recent.map(v => [v, v])];
+      picker.replaceChildren(...options.map(([v, label]) => el('option', { value: v, textContent: label })), el('option', { value: '', textContent: 'Escrever outro…' }));
+    }
+    // With nothing else to choose, the list would only take space.
+    picker.hidden = ![...info.presets.map(([v]) => v), ...recent].some(v => v !== value);
+    // Nothing selected for a value outside the list, so that choosing any option fires "change".
+    picker.selectedIndex = value ? [...picker.options].findIndex(o => o.value === value) : -1;
+    const issue = problem(key);
+    node.classList.toggle('empty', issue === 'missing');
+    node.classList.toggle('bad', !!issue && issue !== 'missing');
+  };
+  return { key, node, input, update };
+}
+
+function row(link) {
+  const keys = paramsOf(link.path);
+  const tokens = [];
+  const scheme = el('span');
+  const more = el('span', { className: 'more', textContent: '+ campanha' });
+  const parts = splitPath(link.path).map(part => {
+    if (!isField(part)) return el('span', { textContent: part });
+    const item = token(keys[tokens.length]);
+    tokens.push(item);
+    return item.node;
+  });
+  const url = el('div', { className: 'url' }, scheme, ...parts, more);
+  const error = el('p', { className: 'err' });
+  const open = el('a', { className: 'btn', textContent: 'Abrir', 'aria-label': `Abrir ${link.name}` });
+  const copyButton = el('button', { className: 'icon', title: 'Copiar link', 'aria-label': `Copiar ${link.name}` }, icon('copy'));
+  const star = el('button', { className: 'icon', title: 'Favorito', 'aria-label': `Favorito: ${link.name}` }, icon('star'));
+  // With a value missing, both actions take the user to the field instead of doing nothing.
+  const ready = () => {
+    const pending = tokens.find(t => problem(t.key));
+    pending?.input.focus();
+    return !pending;
+  };
+  open.onclick = event => { if (ready()) remember(link); else event.preventDefault(); };
+  open.onkeydown = event => { if (event.key === 'Enter' && !open.hasAttribute('href')) { event.preventDefault(); ready(); } };
+  copyButton.onclick = () => { if (ready()) { copy(buildUrl(link), copyButton); remember(link); } };
+  star.onclick = () => {
+    const on = state.favourites.includes(link.id);
+    state.favourites = on ? state.favourites.filter(id => id !== link.id) : [...state.favourites, link.id];
+    save();
+    renderNav();
+    if (filter === 'Favoritos') render(); else refresh();
+  };
+
+  const { icon: tileIcon, color: hue = '#5c5e70' } = GROUPS.find(g => g.group === link.group);
+  const tile = el('span', { className: 'tile' }, icon(own(ICONS, tileIcon) ? tileIcon : 'link'));
+  tile.style.setProperty('--hue', hue);
+  const node = el('div', { className: 'row' },
+    tile,
+    el('div', {}, el('span', { className: 'name', textContent: link.name }), link.only && el('span', { className: 'tag', textContent: `Só ${link.only}` })),
+    url,
+    el('div', { className: 'actions' }, star, copyButton, open),
+    error,
+    link.warn && el('p', { className: 'note warn', textContent: link.warn }),
+    link.note && el('p', { className: 'note', textContent: link.note }));
+  const select = () => { if (selected?.id !== link.id) { selected = link; refresh(); } };
+  for (const type of ['click', 'focusin', 'input', 'change']) node.addEventListener(type, select);
+
+  const update = () => {
+    node.classList.toggle('selected', selected?.id === link.id);
+    tokens.forEach(t => t.update());
+    const issues = keys.map(problem).filter(Boolean);
+    const message = issues.find(i => i !== 'missing');
+    error.hidden = !message;
+    error.textContent = message || '';
+    scheme.textContent = environment().base;
+    more.hidden = environment().id !== 'powlink' || !campaignQuery();
+    if (issues.length) { open.removeAttribute('href'); open.setAttribute('role', 'link'); open.tabIndex = 0; open.setAttribute('aria-disabled', 'true'); }
+    else { open.href = buildUrl(link); open.removeAttribute('aria-disabled'); }
+    star.setAttribute('aria-pressed', state.favourites.includes(link.id));
+  };
+  return { link, node, update };
+}
+
+// ---- Side panel: the selected link in full, and the same link in every environment
+function renderInspector() {
+  const panel = $('inspector');
+  panel.hidden = !selected;
+  if (!selected) return;
+  const link = selected;
+  const ready = !paramsOf(link.path).some(problem);
+  const current = () => rows.find(r => r.link.id === link.id)?.node;
+  // Without a value, the row's own button already knows which field to focus.
+  const open = el('a', { className: 'btn solid', textContent: 'Abrir' });
+  const copyButton = el('button', { className: 'btn', textContent: 'Copiar' });
+  if (ready) open.href = buildUrl(link);
+  else for (const b of [open, copyButton]) { b.setAttribute('aria-disabled', 'true'); b.tabIndex = 0; b.setAttribute('role', 'button'); }
+  const focusField = () => current()?.querySelector('.actions a').click();
+  // remember() rebuilds this panel: wait until the link has been followed or "Copiado" has been shown.
+  open.onclick = () => { if (ready) setTimeout(remember, 0, link); else focusField(); };
+  open.onkeydown = event => { if (event.key === 'Enter' && !ready) focusField(); };
+  copyButton.onclick = () => { if (ready) { copy(buildUrl(link), copyButton); setTimeout(remember, 1500, link); } else focusField(); };
+  const others = ENVIRONMENTS.map(env => {
+    const url = buildUrl(link, env);
+    const dot = el('i', { className: 'dot' });
+    dot.dataset.env = env.id;
+    const button = el('button', { className: 'icon', title: `Copiar link ${env.label}`, 'aria-label': `Copiar link ${env.label}`, disabled: !ready }, icon('copy'));
+    button.onclick = () => copy(url, button);
+    return el('li', {}, el('b', {}, dot, env.label), el('span', { className: 'u', textContent: url, title: url }), button);
+  });
+  panel.replaceChildren(
+    el('h2', { textContent: link.name }),
+    el('p', { className: 'area', textContent: `${link.group} · ${environment().label}` }),
+    el('div', { className: 'full', textContent: buildUrl(link) }),
+    el('div', { className: 'pair' }, open, copyButton),
+    el('h3', { textContent: 'Em todos os ambientes' }),
+    el('ul', {}, ...others));
+}
+
+// ---- Page
+const normalise = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function renderNav(focus) {
+  const links = LINKS;
+  const count = name => name === 'Todos' ? links.length : links.filter(l => name === 'Favoritos' ? state.favourites.includes(l.id) : l.group === name).length;
+  const names = ['Todos', 'Favoritos', ...new Set(links.map(l => l.group))];
+  if (!names.includes(filter)) filter = 'Todos';
+  const scroll = $('nav').scrollLeft;
+  $('nav').replaceChildren(...names.map(name => el('button', {
+    'aria-pressed': name === filter,
+    onclick: () => { filter = name; renderNav(true); render(); scrollTo(0, 0); },
+  }, name, el('span', { className: 'count', textContent: count(name) }))));
+  $('nav').scrollLeft = scroll;
+  if (focus) $('nav').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+}
+
+function render() {
+  renderNav(document.activeElement?.parentElement === $('nav'));
+  const links = LINKS;
+  const groups = [...new Set(links.map(l => l.group))];
+  const words = normalise($('search').value).split(/\s+/).filter(Boolean);
+  const visible = links.filter(l =>
+    (filter === 'Todos' || (filter === 'Favoritos' ? state.favourites.includes(l.id) : l.group === filter)) &&
+    words.every(w => normalise(`${l.name} ${l.group} ${l.path}`).includes(w)));
+
+  rows = [];
+  const sections = groups.map(group => {
+    const items = visible.filter(l => l.group === group).map(row);
+    if (!items.length) return null;
+    rows.push(...items);
+    return el('section', { className: 'list' }, el('h2', { textContent: group }), ...items.map(i => i.node));
+  }).filter(Boolean);
+  if (!rows.some(r => r.link.id === selected?.id)) selected = rows[0]?.link || null;
+  const warnings = links.filter(l => l.warn).length;
+  $('summary').textContent = `${links.length} links em ${groups.length} áreas` + (warnings ? ` · ${warnings} com avisos` : '');
+  const message = words.length ? 'Nenhum link corresponde à pesquisa.' : 'Ainda não há favoritos. Toca na estrela de um link para o guardar aqui.';
+  $('content').replaceChildren(...(sections.length ? sections : [el('p', { className: 'none', textContent: message })]));
+  refresh();
+}
+
+function refresh() {
+  for (const button of $('env').children) button.setAttribute('aria-pressed', button.dataset.id === environment().id);
+  $('campaign').hidden = environment().id !== 'powlink';
+  $('query').textContent = campaignQuery();
+  $('query').hidden = !campaignQuery();
+  rows.forEach(r => r.update());
+  renderInspector();
+}
+
+function renderCampaign() {
+  const inputs = {};
+  const matches = c => CAMPAIGN_FIELDS.every(f => (c.values[f] || '') === (state.campaign[f] || ''));
+  const picker = $('campaignPick');
+  picker.replaceChildren(...CAMPAIGNS.map((c, i) => el('option', { value: i, textContent: c.name })), el('option', { value: 'custom', textContent: 'Personalizada' }));
+  const sync = () => { const i = CAMPAIGNS.findIndex(matches); picker.value = i < 0 ? 'custom' : i; };
+  picker.onchange = () => {
+    if (picker.value === 'custom') return;
+    state.campaign = { ...CAMPAIGNS[picker.value].values };
+    for (const f of CAMPAIGN_FIELDS) inputs[f].value = state.campaign[f] || '';
+    save(); refresh();
+  };
+  const fields = CAMPAIGN_FIELDS.map(f => {
+    inputs[f] = el('input', { value: state.campaign[f] || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: false });
+    inputs[f].oninput = () => { state.campaign[f] = inputs[f].value.trim(); save(); sync(); refresh(); };
+    return el('label', {}, f, inputs[f]);
+  });
+  $('campaignFields').replaceChildren(...fields);
+  sync();
+}
+
+$('env').append(...ENVIRONMENTS.map(e => {
+  const dot = el('i', { className: 'dot' });
+  dot.dataset.env = e.id;
+  const button = el('button', { onclick: () => { state.env = e.id; save(); refresh(); } }, dot, e.label);
+  button.dataset.id = e.id;
+  return button;
+}));
+$('guideIcons').append(...['calendar', 'ticket', 'repeat', 'clock', 'bolt', 'parking', 'user', 'megaphone', 'flask', 'star', 'link'].map(name => el('li', {}, icon(name), el('code', { textContent: name }))));
+document.querySelectorAll('[data-icon]').forEach(node => node.append(icon(node.dataset.icon)));
+function renderTheme() {
+  applyTheme();
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const label = dark ? 'Mudar para modo claro' : 'Mudar para modo escuro';
+  $('theme').replaceChildren(icon(dark ? 'sun' : 'moon'));
+  $('theme').title = label;
+  $('theme').setAttribute('aria-label', label);
+}
+$('theme').onclick = () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  // Back to the system's own theme: forget the choice, so the page follows the system again.
+  const isSystem = next === (systemDark.matches ? 'dark' : 'light');
+  try { isSystem ? localStorage.removeItem(THEME_KEY) : localStorage.setItem(THEME_KEY, next); } catch { /* private mode */ }
+  renderTheme();
+};
+systemDark.addEventListener('change', renderTheme);
+renderTheme();
+$('search').oninput = render;
+twoStep($('clear'), 'Confirmar: apaga favoritos e valores usados', () => {
+  state = defaults(); save(); renderCampaign(); render();
+});
+
+renderCampaign();
+render();
+</script>
 </body>
 </html>
